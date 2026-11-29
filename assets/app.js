@@ -340,7 +340,11 @@
       modalTags.appendChild(span);
     });
 
-    modalLink.href = card.dataset.link || '#';
+    // Pas de lien public (projet privé ou non accessible) : le bouton est masqué
+    const link = card.dataset.link || '';
+    const hasLink = link !== '' && link !== '#';
+    modalLink.href = hasLink ? link : '#';
+    modalLink.style.display = hasLink ? '' : 'none';
 
     // Code source : soit un vrai dépôt, soit un projet privé (pop-up)
     const repo = card.dataset.repo || '';
