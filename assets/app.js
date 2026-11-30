@@ -1,564 +1,410 @@
-
 /* =========================================================================
    PORTFOLIO — JavaScript (vanilla, sans dépendance)
-   1. Thème clair / sombre + mémorisation
-   2. Menu mobile
-   3. Surlignage de la section active
-   4. Animations au défilement (IntersectionObserver)
-   5. Barres de compétences + chiffres animés
-   6. Filtres de projets
-   7. Modale projet (ouverture, fermeture, clavier)
-   8. Validation du formulaire de contact
-   9. Bouton retour en haut
+   1. Thème clair / sombre
+   2. Menu mobile + lien actif
+   3. Apparitions au défilement, horloge, compteurs
+   4. Projets : filtres (catégorie + technologie), diaporamas, aperçu au survol
+   5. Stack : nombre de projets par technologie
+   6. Modale projet, galerie, visionneuse, pop-up « code privé »
+   7. Contact : copie de l'adresse, formulaire → messagerie
+   8. Divers : retour en haut, année
    ========================================================================= */
 (function () {
   'use strict';
 
-  /* ------------------------------------------------------------------
-     1. THÈME CLAIR / SOMBRE
-     Le choix est mémorisé dans localStorage sous la clé "theme".
-     ------------------------------------------------------------------ */
   const root = document.documentElement;
-  const themeToggle = document.getElementById('themeToggle');
+  root.classList.add('js'); // active les animations d'apparition (sans JS, tout reste visible)
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const $ = (sel, ctx) => (ctx || document).querySelector(sel);
+  const $$ = (sel, ctx) => Array.prototype.slice.call((ctx || document).querySelectorAll(sel));
 
-  // Au chargement : préférence enregistrée, sinon préférence système
-  const savedTheme = localStorage.getItem('theme');
-  const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-  root.setAttribute('data-theme', savedTheme || (systemDark ? 'dark' : 'light'));
-
-  themeToggle.addEventListener('click', function () {
+  /* 1. THÈME ------------------------------------------------------------- */
+  const themeMeta = $('meta[name="theme-color"]');
+  function syncThemeColor() {
+    if (themeMeta) themeMeta.content = root.getAttribute('data-theme') === 'dark' ? '#11100e' : '#f3efe6';
+  }
+  syncThemeColor();
+  $('#themeToggle').addEventListener('click', function () {
     const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
     root.setAttribute('data-theme', next);
-    localStorage.setItem('theme', next);
+    try { localStorage.setItem('theme', next); } catch (e) { /* navigation privée */ }
+    syncThemeColor();
   });
 
-  /* ------------------------------------------------------------------
-     2. MENU MOBILE (burger)
-     ------------------------------------------------------------------ */
-  const burger = document.getElementById('burger');
-  const nav = document.getElementById('nav');
-
-  function closeNav() {
-    nav.classList.remove('is-open');
-    burger.setAttribute('aria-expanded', 'false');
-  }
-
+  /* 2. MENU MOBILE + LIEN ACTIF ----------------------------------------- */
+  const burger = $('#burger');
+  const nav = $('#nav');
+  function closeNav() { nav.classList.remove('is-open'); burger.setAttribute('aria-expanded', 'false'); }
   burger.addEventListener('click', function () {
     const open = nav.classList.toggle('is-open');
     burger.setAttribute('aria-expanded', String(open));
   });
+  $$('a', nav).forEach(function (a) { a.addEventListener('click', closeNav); });
 
-  // On referme le menu après un clic sur un lien
-  nav.querySelectorAll('a').forEach(function (link) {
-    link.addEventListener('click', closeNav);
-  });
-
-  /* ------------------------------------------------------------------
-     3. SURLIGNAGE DE LA SECTION ACTIVE
-     On observe les sections et on active le lien correspondant.
-     ------------------------------------------------------------------ */
-  const navLinks = Array.prototype.slice.call(document.querySelectorAll('.nav__link'));
-  const sections = navLinks
-    .map(function (l) { return document.querySelector(l.getAttribute('href')); })
-    .filter(Boolean);
-
+  const navLinks = $$('.nav__link');
   const navObserver = new IntersectionObserver(function (entries) {
     entries.forEach(function (entry) {
       if (!entry.isIntersecting) return;
-      const id = '#' + entry.target.id;
-      navLinks.forEach(function (l) {
-        l.classList.toggle('is-active', l.getAttribute('href') === id);
-      });
+      navLinks.forEach(function (l) { l.classList.toggle('is-active', l.getAttribute('href') === '#' + entry.target.id); });
     });
-  }, { rootMargin: '-45% 0px -50% 0px', threshold: 0 });
+  }, { rootMargin: '-45% 0px -50% 0px' });
+  navLinks.forEach(function (l) { const s = $(l.getAttribute('href')); if (s) navObserver.observe(s); });
 
-  sections.forEach(function (s) { navObserver.observe(s); });
-
-  /* ------------------------------------------------------------------
-     4. ANIMATIONS AU DÉFILEMENT
-     Désactivées par défaut : le contenu est toujours visible, même si
-     le JavaScript ne s'exécute pas (aperçu, impression, très vieux
-     navigateur). Pour les activer, passer ANIMATIONS_ACTIVEES à true.
-     ------------------------------------------------------------------ */
-  const ANIMATIONS_ACTIVEES = false;
-
-  if (ANIMATIONS_ACTIVEES) {
-    const revealEls = document.querySelectorAll('.reveal');
+  /* 3. APPARITIONS, HORLOGE ---------------------------------------------- */
+  const reveals = $$('.reveal');
+  if (reduceMotion || !('IntersectionObserver' in window)) {
+    reveals.forEach(function (el) { el.classList.add('is-visible'); });
+  } else {
     const revealObserver = new IntersectionObserver(function (entries, obs) {
       entries.forEach(function (entry) {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('is-visible');
-          obs.unobserve(entry.target); // une seule fois
-        }
+        if (!entry.isIntersecting) return;
+        entry.target.classList.add('is-visible');
+        obs.unobserve(entry.target);
       });
-    }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
-
-    revealEls.forEach(function (el) { revealObserver.observe(el); });
+    }, { threshold: 0.08, rootMargin: '0px 0px -40px 0px' });
+    reveals.forEach(function (el) { revealObserver.observe(el); });
+    // Filet de sécurité : rien ne doit rester caché (impression, capture d'écran, onglet en arrière-plan)
+    window.addEventListener('beforeprint', function () { reveals.forEach(function (el) { el.classList.add('is-visible'); }); });
   }
 
-  /* ------------------------------------------------------------------
-     5a. BARRES DE COMPÉTENCES
-     La largeur est calculée à partir de data-level (niveau sur 5).
-     ------------------------------------------------------------------ */
-  const bars = document.querySelectorAll('.bar__fill');
-  const barObserver = new IntersectionObserver(function (entries, obs) {
-    entries.forEach(function (entry) {
-      if (!entry.isIntersecting) return;
-      const level = Number(entry.target.dataset.level) || 0;
-      entry.target.style.width = (level / 5) * 100 + '%';
-      obs.unobserve(entry.target);
-    });
-  }, { threshold: 0.4 });
-  bars.forEach(function (b) { barObserver.observe(b); });
+  const clock = $('#clock');
+  const clockFmt = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' });
+  function tickClock() { clock.textContent = clockFmt.format(new Date()); clock.dateTime = new Date().toISOString(); }
+  tickClock();
+  setInterval(tickClock, 15000);
 
-  /* ------------------------------------------------------------------
-     5b. CHIFFRES CLÉS ANIMÉS
-     ------------------------------------------------------------------ */
-  const counters = document.querySelectorAll('.stat__num');
-  const counterObserver = new IntersectionObserver(function (entries, obs) {
-    entries.forEach(function (entry) {
-      if (!entry.isIntersecting) return;
-      const el = entry.target;
-      const target = Number(el.dataset.count) || 0;
-      const suffix = el.dataset.suffix || '';
-      // Pas d'animation : on affiche directement la valeur finale
-      if (!ANIMATIONS_ACTIVEES) {
-        el.textContent = target + suffix;
-        obs.unobserve(el);
-        return;
-      }
-      const duration = 1100;
-      const start = performance.now();
+  /* 4. PROJETS ------------------------------------------------------------ */
+  const projects = $$('.project');
+  const tagsOf = function (p) {
+    return (p.dataset.tags || '').split(',').map(function (t) { return t.trim().toLowerCase(); }).filter(Boolean);
+  };
+  const matches = function (p, match) {
+    const tags = tagsOf(p);
+    return match.split('|').some(function (m) { return tags.indexOf(m.trim().toLowerCase()) !== -1; });
+  };
+  $('#projectCount').textContent = projects.length;
 
-      function tick(now) {
-        const p = Math.min((now - start) / duration, 1);
-        // easing "easeOutCubic"
-        const eased = 1 - Math.pow(1 - p, 3);
-        el.textContent = Math.round(target * eased) + suffix;
-        if (p < 1) requestAnimationFrame(tick);
-      }
-      requestAnimationFrame(tick);
-      obs.unobserve(el);
-    });
-  }, { threshold: 0.6 });
-  counters.forEach(function (c) { counterObserver.observe(c); });
+  const filterBtns = $$('.filter');
+  const techFilterBtn = $('#techFilter');
+  const techFilterName = $('#techFilterName');
+  const shownLabel = $('#projectsShown');
+  const state = { cat: 'all', tech: null, techLabel: '' };
 
-  /* ------------------------------------------------------------------
-     6. FILTRES DE PROJETS
-     data-cat sur chaque carte, data-filter sur chaque bouton.
-     ------------------------------------------------------------------ */
-  const filterBtns = document.querySelectorAll('.filter');
-  const projectCards = document.querySelectorAll('.project');
-
+  // Nombre de projets par catégorie, affiché en exposant sur les boutons
   filterBtns.forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      filterBtns.forEach(function (b) { b.classList.remove('is-active'); });
-      btn.classList.add('is-active');
-      const cat = btn.dataset.filter;
+    const cat = btn.dataset.filter;
+    const n = projects.filter(function (p) { return cat === 'all' || p.dataset.cat === cat; }).length;
+    $('sup', btn).textContent = n;
+  });
 
-      projectCards.forEach(function (card) {
-        const show = cat === 'all' || card.dataset.cat === cat;
-        card.style.display = show ? '' : 'none';
+  function applyFilters() {
+    let shown = 0;
+    projects.forEach(function (p) {
+      const ok = (state.cat === 'all' || p.dataset.cat === state.cat) && (!state.tech || matches(p, state.tech));
+      p.hidden = !ok;
+      if (ok) shown++;
+    });
+    filterBtns.forEach(function (b) { b.classList.toggle('is-active', b.dataset.filter === state.cat); });
+    techFilterBtn.classList.toggle('is-visible', !!state.tech);
+    techFilterName.textContent = state.techLabel;
+    shownLabel.textContent = shown + ' / ' + projects.length + ' projets';
+    // Titre « Index » masqué s'il n'y a plus de ligne visible
+    const anyRow = $$('.row').some(function (r) { return !r.hidden; });
+    $('.index-head').style.display = anyRow ? '' : 'none';
+  }
+  filterBtns.forEach(function (btn) {
+    btn.addEventListener('click', function () { state.cat = btn.dataset.filter; applyFilters(); });
+  });
+  techFilterBtn.addEventListener('click', function () { state.tech = null; state.techLabel = ''; applyFilters(); });
+  applyFilters();
+
+  // Diaporama automatique des grands formats (uniquement quand ils sont visibles)
+  $$('.feature .project__thumb').forEach(function (thumb) {
+    const shots = $$('.shot', thumb);
+    if (shots.length < 2 || reduceMotion) return;
+    let i = 0, timer = null;
+    const io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting && !timer) {
+          timer = setInterval(function () {
+            shots[i].style.opacity = '0';
+            i = (i + 1) % shots.length;
+            shots[i].style.opacity = '1';
+          }, 2800);
+        } else if (!entry.isIntersecting && timer) {
+          clearInterval(timer); timer = null;
+        }
       });
+    });
+    io.observe(thumb);
+  });
+
+  // Aperçu qui suit le curseur sur l'index (souris uniquement)
+  const peek = $('#peek');
+  const peekImg = $('#peekImg');
+  if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    let tx = 0, ty = 0, x = 0, y = 0, raf = null;
+    const W = 340, H = 212;
+    function loop() {
+      x += (tx - x) * (reduceMotion ? 1 : 0.18);
+      y += (ty - y) * (reduceMotion ? 1 : 0.18);
+      peek.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)';
+      if (Math.abs(tx - x) > 0.5 || Math.abs(ty - y) > 0.5) raf = requestAnimationFrame(loop); else raf = null;
+    }
+    function target(e) {
+      // Placé à droite du curseur, ou à gauche s'il n'y a pas la place
+      tx = e.clientX + 28 + W > window.innerWidth ? e.clientX - W - 28 : e.clientX + 28;
+      ty = Math.min(Math.max(e.clientY - H / 2, 12), window.innerHeight - H - 12);
+      if (!raf) raf = requestAnimationFrame(loop);
+    }
+    $$('.row').forEach(function (row) {
+      const first = $('.project__thumb .shot', row);
+      row.addEventListener('mouseenter', function (e) {
+        if (!first) return;
+        peekImg.src = first.getAttribute('src');
+        x = tx = e.clientX + 28; y = ty = e.clientY - H / 2;
+        target(e);
+        peek.classList.add('is-visible');
+      });
+      row.addEventListener('mousemove', target);
+      row.addEventListener('mouseleave', function () { peek.classList.remove('is-visible'); });
+    });
+  }
+
+  /* 5. STACK : nombre de projets par technologie -------------------------- */
+  $$('.chip').forEach(function (chip) {
+    const match = chip.dataset.match;
+    const n = projects.filter(function (p) { return matches(p, match); }).length;
+    const badge = document.createElement('span');
+    badge.className = 'chip__count';
+    badge.textContent = n;
+    chip.appendChild(badge);
+    const label = chip.firstChild.textContent.trim();
+    if (n === 0) {
+      chip.classList.add('is-zero');
+      chip.title = 'Utilisé en dehors des projets présentés ici';
+      chip.setAttribute('aria-disabled', 'true');
+      return;
+    }
+    chip.title = n + ' projet' + (n > 1 ? 's' : '') + ' — cliquer pour les afficher';
+    chip.setAttribute('aria-label', label + ' : ' + n + ' projet' + (n > 1 ? 's' : '') + '. Afficher ces projets');
+    chip.addEventListener('click', function () {
+      state.tech = match; state.techLabel = label; state.cat = 'all';
+      applyFilters();
+      $('#projets').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' });
     });
   });
 
-  /* ------------------------------------------------------------------
-     7c. LIGHTBOX — capture en taille réelle
-     Un clic sur une capture l'ouvre en pleine taille ; Échap ou un clic
-     n'importe où la referme.
-     ------------------------------------------------------------------ */
-  const lightbox = document.getElementById('lightbox');
-  const lightboxImg = document.getElementById('lightboxImg');
-  const lightboxPrev = document.getElementById('lightboxPrev');
-  const lightboxNext = document.getElementById('lightboxNext');
-  const lightboxCounter = document.getElementById('lightboxCounter');
-
-  // Liste courante de captures (pour le swipe / les flèches)
-  let lbItems = [];
-  let lbIndex = 0;
-
+  /* 6. MODALE, GALERIE, VISIONNEUSE ---------------------------------------- */
+  // --- Visionneuse plein écran
+  const lightbox = $('#lightbox');
+  const lightboxImg = $('#lightboxImg');
+  const lightboxCounter = $('#lightboxCounter');
+  let lbItems = [], lbIndex = 0;
   function showLightboxAt(i) {
     if (!lbItems.length) return;
     lbIndex = (i + lbItems.length) % lbItems.length;
-    const item = lbItems[lbIndex];
-    lightboxImg.src = item.full;
-    lightboxImg.alt = item.alt || '';
+    lightboxImg.src = lbItems[lbIndex].full;
+    lightboxImg.alt = lbItems[lbIndex].alt || '';
     lightboxCounter.textContent = (lbIndex + 1) + ' / ' + lbItems.length;
   }
+  function openLightbox(items, index) { lbItems = items; showLightboxAt(index); lightbox.classList.add('is-open'); }
+  function closeLightbox() { lightbox.classList.remove('is-open'); lightboxImg.src = ''; }
+  $('#lightboxPrev').addEventListener('click', function (e) { e.stopPropagation(); showLightboxAt(lbIndex - 1); });
+  $('#lightboxNext').addEventListener('click', function (e) { e.stopPropagation(); showLightboxAt(lbIndex + 1); });
+  $('#lightboxClose').addEventListener('click', function (e) { e.stopPropagation(); closeLightbox(); });
 
-  function openLightbox(items, index) {
-    lbItems = items;
-    showLightboxAt(index);
-    lightbox.classList.add('is-open');
-  }
-
-  function closeLightbox() {
-    lightbox.classList.remove('is-open');
-    lightboxImg.src = '';
-  }
-
-  lightboxPrev.addEventListener('click', function (e) { e.stopPropagation(); showLightboxAt(lbIndex - 1); });
-  lightboxNext.addEventListener('click', function (e) { e.stopPropagation(); showLightboxAt(lbIndex + 1); });
-
-  // --- Swipe tactile (mobile / tablette) et glisser à la souris ---
-  let touchStartX = null, touchStartY = null;
-
-  lightbox.addEventListener('touchstart', function (e) {
-    touchStartX = e.touches[0].clientX;
-    touchStartY = e.touches[0].clientY;
-  }, { passive: true });
-
+  let touchX = null, touchY = null;
+  lightbox.addEventListener('touchstart', function (e) { touchX = e.touches[0].clientX; touchY = e.touches[0].clientY; }, { passive: true });
   lightbox.addEventListener('touchend', function (e) {
-    if (touchStartX === null) return;
-    const dx = e.changedTouches[0].clientX - touchStartX;
-    const dy = e.changedTouches[0].clientY - touchStartY;
-    touchStartX = touchStartY = null;
-    // Geste horizontal franc uniquement (sinon c'est un tap = fermer)
-    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) {
-      e.preventDefault();
-      showLightboxAt(lbIndex + (dx < 0 ? 1 : -1));
-    }
+    if (touchX === null) return;
+    const dx = e.changedTouches[0].clientX - touchX, dy = e.changedTouches[0].clientY - touchY;
+    touchX = touchY = null;
+    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) { e.preventDefault(); showLightboxAt(lbIndex + (dx < 0 ? 1 : -1)); }
   }, { passive: false });
-
-  let dragStartX = null, dragged = false;
-  lightbox.addEventListener('mousedown', function (e) {
-    dragStartX = e.clientX; dragged = false;
-  });
-  lightbox.addEventListener('mousemove', function (e) {
-    if (dragStartX === null) return;
-    if (Math.abs(e.clientX - dragStartX) > 45) { dragged = true; }
-  });
+  let dragX = null, dragged = false;
+  lightbox.addEventListener('mousedown', function (e) { dragX = e.clientX; dragged = false; });
+  lightbox.addEventListener('mousemove', function (e) { if (dragX !== null && Math.abs(e.clientX - dragX) > 45) dragged = true; });
   lightbox.addEventListener('mouseup', function (e) {
-    if (dragStartX === null) return;
-    const dx = e.clientX - dragStartX;
-    dragStartX = null;
-    if (dragged && Math.abs(dx) > 45) {
-      showLightboxAt(lbIndex + (dx < 0 ? 1 : -1));
-      dragged = false;
-      return;
-    }
-    // Un simple clic ferme la visionneuse — SAUF sur les boutons ‹ › ✕
+    if (dragX === null) return;
+    const dx = e.clientX - dragX; dragX = null;
+    if (dragged && Math.abs(dx) > 45) { showLightboxAt(lbIndex + (dx < 0 ? 1 : -1)); dragged = false; return; }
     if (e.target.closest('.lightbox__nav, .lightbox__close')) return;
     if (e.target !== lightboxImg) closeLightbox();
   });
 
-  // Flèches du clavier
-  document.addEventListener('keydown', function (e) {
-    if (!lightbox.classList.contains('is-open')) return;
-    if (e.key === 'ArrowRight') showLightboxAt(lbIndex + 1);
-    if (e.key === 'ArrowLeft') showLightboxAt(lbIndex - 1);
-  });
-
-  // --- Pop-up « code source privé » -----------------------------------
-  const privateModal = document.getElementById('privateModal');
-
-  function openPrivateModal(projectName) {
-    const name = document.getElementById('privateProject');
-    if (name) name.textContent = projectName || 'ce projet';
+  // --- Pop-up « code source privé »
+  const privateModal = $('#privateModal');
+  function openPrivateModal(name) {
+    $('#privateProject').textContent = name || 'ce projet';
     privateModal.classList.add('is-open');
     privateModal.setAttribute('aria-hidden', 'false');
+    $('[data-close].btn', privateModal).focus();
   }
+  function closePrivateModal() { privateModal.classList.remove('is-open'); privateModal.setAttribute('aria-hidden', 'true'); }
+  $$('[data-close]', privateModal).forEach(function (el) { el.addEventListener('click', closePrivateModal); });
 
-  function closePrivateModal() {
-    privateModal.classList.remove('is-open');
-    privateModal.setAttribute('aria-hidden', 'true');
-  }
-
-  if (privateModal) {
-    privateModal.querySelectorAll('[data-close]').forEach(function (el) {
-      el.addEventListener('click', closePrivateModal);
-    });
-    document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') closePrivateModal();
-    });
-  }
-
-
-  /* ------------------------------------------------------------------
-     7. MODALE PROJET
-     Les données viennent des attributs data-* de chaque carte.
-     ------------------------------------------------------------------ */
-  const modal = document.getElementById('modal');
-  const modalGallery = document.getElementById('modalGallery');
-  const modalTrack = document.getElementById('modalTrack');
-  const modalDots = document.getElementById('modalDots');
-  const modalHint = document.getElementById('modalHint');
-  const modalTitle = document.getElementById('modalTitle');
-  const modalMeta = document.getElementById('modalMeta');
-  const modalContext = document.getElementById('modalContext');
-  const modalRole = document.getElementById('modalRole');
-  const modalSolution = document.getElementById('modalSolution');
-  const modalResult = document.getElementById('modalResult');
-  const modalTags = document.getElementById('modalTags');
-  const modalLink = document.getElementById('modalLink');
-  const modalRepo = document.getElementById('modalRepo');
+  // --- Modale projet
+  const modal = $('#modal');
+  const modalGallery = $('#modalGallery');
+  const modalTrack = $('#modalTrack');
+  const modalDots = $('#modalDots');
+  const modalHint = $('#modalHint');
+  const modalLink = $('#modalLink');
+  const modalRepo = $('#modalRepo');
   let lastFocused = null;
 
   function openModal(card) {
     lastFocused = document.activeElement;
-    // Captures de la carte → carrousel horizontal natif
-    const shots = card.querySelectorAll('.project__thumb img');
-    const items = [];
-    shots.forEach(function (src) {
-      items.push({ full: src.dataset.full || src.src, alt: src.alt || '' });
+    peek.classList.remove('is-visible');
+    const items = $$('.project__thumb img', card).map(function (img) {
+      return { full: img.dataset.full || img.getAttribute('src'), alt: img.alt || '' };
     });
-
     modalTrack.innerHTML = '';
     modalDots.innerHTML = '';
     items.forEach(function (item, index) {
       const img = document.createElement('img');
-      img.src = item.full;
-      img.alt = item.alt;
-      img.loading = 'lazy';
+      img.src = item.full; img.alt = item.alt; img.loading = 'lazy';
       img.addEventListener('click', function () { openLightbox(items, index); });
       modalTrack.appendChild(img);
-
       const dot = document.createElement('span');
       if (index === 0) dot.className = 'is-active';
       modalDots.appendChild(dot);
     });
     modalTrack.scrollLeft = 0;
-    modalHint.textContent = items.length > 1
-      ? items.length + ' captures · glissez pour faire défiler'
-      : '';
-    modalHint.style.display = items.length > 1 ? '' : 'none';
-    modalDots.style.display = items.length > 1 ? '' : 'none';
+    modalGallery.classList.toggle('is-empty', items.length === 0);
+    const multi = items.length > 1;
+    modalHint.textContent = multi ? items.length + ' captures · glissez ou cliquez pour agrandir' : 'Cliquez pour agrandir';
+    modalDots.style.display = multi ? '' : 'none';
+    $('#modalPrev').style.display = multi ? '' : 'none';
+    $('#modalNext').style.display = multi ? '' : 'none';
 
-    modalTitle.innerHTML = card.dataset.title || '';
-    modalMeta.innerHTML = card.querySelector('.project__meta').innerHTML;
-    modalContext.innerHTML = card.dataset.context || '';
-    modalRole.innerHTML = card.dataset.role || '';
-    modalSolution.innerHTML = card.dataset.solution || '';
-    modalResult.innerHTML = card.dataset.result || '';
-
-    modalTags.innerHTML = '';
+    $('#modalTitle').textContent = card.dataset.title || '';
+    $('#modalMeta').textContent = ($('.project__meta', card) || {}).textContent || '';
+    $('#modalContext').textContent = card.dataset.context || '';
+    $('#modalRole').textContent = card.dataset.role || '';
+    $('#modalSolution').textContent = card.dataset.solution || '';
+    $('#modalResult').textContent = card.dataset.result || '';
+    const tagsBox = $('#modalTags');
+    tagsBox.innerHTML = '';
     (card.dataset.tags || '').split(',').filter(Boolean).forEach(function (t) {
-      const span = document.createElement('span');
-      span.className = 'tag';
-      span.textContent = t.trim();
-      modalTags.appendChild(span);
+      const s = document.createElement('span'); s.className = 'tag'; s.textContent = t.trim(); tagsBox.appendChild(s);
     });
 
-    // Pas de lien public (projet privé ou non accessible) : le bouton est masqué
     const link = card.dataset.link || '';
     const hasLink = link !== '' && link !== '#';
     modalLink.href = hasLink ? link : '#';
     modalLink.style.display = hasLink ? '' : 'none';
-
-    // Code source : soit un vrai dépôt, soit un projet privé (pop-up)
     const repo = card.dataset.repo || '';
     const isPrivate = !repo || repo === '#' || card.dataset.private === '1';
     modalRepo.textContent = isPrivate ? 'Code source (privé)' : 'Code source';
-    modalRepo.setAttribute('data-private', isPrivate ? '1' : '0');
-    modalRepo.setAttribute('data-project', card.dataset.title || '');
+    modalRepo.dataset.private = isPrivate ? '1' : '0';
+    modalRepo.dataset.project = card.dataset.title || '';
     modalRepo.href = isPrivate ? '#' : repo;
-    modalRepo.setAttribute('aria-disabled', isPrivate ? 'true' : 'false');
+    // Le dépôt et le projet pointent souvent au même endroit : un seul bouton suffit
+    if (!isPrivate && hasLink && repo === link) modalLink.style.display = 'none';
 
     modal.classList.add('is-open');
     modal.setAttribute('aria-hidden', 'false');
-    modal.querySelector('.modal__close').focus();
+    document.body.style.overflow = 'hidden';
+    $('.modal__close', modal).focus();
   }
-
   function closeModal() {
     modal.classList.remove('is-open');
     modal.setAttribute('aria-hidden', 'true');
+    document.body.style.overflow = '';
     if (lastFocused) lastFocused.focus();
   }
-
-  projectCards.forEach(function (card) {
-    card.addEventListener('click', function () { openModal(card); });
-  });
-
-  modal.querySelectorAll('[data-close]').forEach(function (el) {
-    el.addEventListener('click', closeModal);
-  });
-
-  // Un lien marqué data-private="1" n'ouvre pas d'URL : il affiche le pop-up
-  // (capture : ce gestionnaire doit s'exécuter avant celui qui ferme la modale)
+  projects.forEach(function (card) { card.addEventListener('click', function () { openModal(card); }); });
+  $$('[data-close]', modal).forEach(function (el) { el.addEventListener('click', closeModal); });
   modal.addEventListener('click', function (e) {
-    const link = e.target.closest('a[data-private="1"]');
-    if (!link) return;
-    e.preventDefault();
-    e.stopPropagation();
-    openPrivateModal(link.dataset.project || '');
+    const a = e.target.closest('a[data-private="1"]');
+    if (!a) return;
+    e.preventDefault(); e.stopPropagation();
+    openPrivateModal(a.dataset.project || '');
   }, true);
 
-  /* ------------------------------------------------------------------
-     7d. CARROUSEL DES CAPTURES
-     Le défilement horizontal est natif (CSS scroll-snap) : le swipe au
-     doigt fonctionne même si ce script ne s'exécute pas. Ici on ajoute
-     seulement les points indicateurs et le glisser à la souris.
-     ------------------------------------------------------------------ */
-  const modalImages = function () { return modalTrack.querySelectorAll('img'); };
-
-  // Met à jour les points indicateurs selon l'image visible
-  function syncDots() {
-    const dots = modalDots.querySelectorAll('span');
-    if (!dots.length) return;
-    const w = modalTrack.clientWidth || 1;
-    const current = Math.round(modalTrack.scrollLeft / w);
-    dots.forEach(function (d, k) {
-      d.classList.toggle('is-active', k === current);
-    });
-  }
-
-
-
-  // Boutons précédent / suivant : défilement d'une image à la fois
+  // Galerie de la modale : flèches, points, glisser à la souris
+  function currentIndex() { return Math.round(modalTrack.scrollLeft / (modalTrack.clientWidth || 1)); }
+  function syncDots() { const i = currentIndex(); $$('span', modalDots).forEach(function (d, k) { d.classList.toggle('is-active', k === i); }); }
   function trackStep(dir) {
-    const imgs = modalTrack.querySelectorAll('img');
-    if (!imgs.length) return;
-    const w = modalTrack.clientWidth || 1;
-    // On se cale sur l'index de l'image visible, pas sur un pourcentage
-    let i = Math.round(modalTrack.scrollLeft / w) + dir;
-    i = Math.max(0, Math.min(imgs.length - 1, i));
-    // behavior:'auto' : le défilement instantané est le seul fiable partout
-    // (le 'smooth' est annulé par certains moteurs et par le snap CSS)
-    modalTrack.scrollTo({ left: i * w, behavior: 'auto' });
-  }
-  const trackPrev = document.getElementById('modalPrev');
-  const trackNext = document.getElementById('modalNext');
-  if (trackPrev) trackPrev.addEventListener('click', function (e) { e.stopPropagation(); trackStep(-1); });
-  if (trackNext) trackNext.addEventListener('click', function (e) { e.stopPropagation(); trackStep(1); });
-  if (trackPrev) trackPrev.addEventListener('click', syncDots);
-  if (trackNext) trackNext.addEventListener('click', syncDots);
-
-  // Points indicateurs synchronisés avec la position de défilement
-  modalTrack.addEventListener('scroll', function () {
-    const imgs = modalImages();
-    if (!imgs.length) return;
-    const w = modalTrack.clientWidth || 1;
-    const i = Math.round(modalTrack.scrollLeft / w);
-    // Les points suivent l'image réellement visible
+    const n = $$('img', modalTrack).length;
+    const i = Math.max(0, Math.min(n - 1, currentIndex() + dir));
+    modalTrack.scrollTo({ left: i * modalTrack.clientWidth, behavior: 'auto' });
     syncDots();
-  }, { passive: true });
-
-  // Glisser à la souris (ordinateur) : on translate le défilement
-  let trackDown = false, trackStartX = 0, trackStartScroll = 0, trackMoved = false;
-
-  modalTrack.addEventListener('mousedown', function (e) {
-    trackDown = true; trackMoved = false;
-    trackStartX = e.clientX;
-    trackStartScroll = modalTrack.scrollLeft;
-    modalTrack.classList.add('is-dragging');
-  });
-
+  }
+  $('#modalPrev').addEventListener('click', function (e) { e.stopPropagation(); trackStep(-1); });
+  $('#modalNext').addEventListener('click', function (e) { e.stopPropagation(); trackStep(1); });
+  modalTrack.addEventListener('scroll', syncDots, { passive: true });
+  let tDown = false, tStartX = 0, tStartScroll = 0, tMoved = false;
+  modalTrack.addEventListener('mousedown', function (e) { tDown = true; tMoved = false; tStartX = e.clientX; tStartScroll = modalTrack.scrollLeft; modalTrack.classList.add('is-dragging'); });
   window.addEventListener('mousemove', function (e) {
-    if (!trackDown) return;
-    const dx = e.clientX - trackStartX;
-    if (Math.abs(dx) > 5) trackMoved = true;
-    modalTrack.scrollLeft = trackStartScroll - dx;
+    if (!tDown) return;
+    const dx = e.clientX - tStartX;
+    if (Math.abs(dx) > 5) tMoved = true;
+    modalTrack.scrollLeft = tStartScroll - dx;
   });
-
   window.addEventListener('mouseup', function () {
-    if (!trackDown) return;
-    trackDown = false;
-    modalTrack.classList.remove('is-dragging');
+    if (!tDown) return;
+    tDown = false; modalTrack.classList.remove('is-dragging');
+    if (tMoved) modalTrack.scrollTo({ left: currentIndex() * modalTrack.clientWidth });
   });
+  modalTrack.addEventListener('click', function (e) { if (tMoved) { e.stopPropagation(); e.preventDefault(); tMoved = false; } }, true);
 
-  // Un vrai glisser ne doit pas déclencher le zoom (clic sur l'image)
-  modalTrack.addEventListener('click', function (e) {
-    if (trackMoved) { e.stopPropagation(); e.preventDefault(); trackMoved = false; }
-  }, true);
-
-  /* ------------------------------------------------------------------
-     7b. DIAPORAMA DES CAPTURES (cartes projets)
-     Une carte qui contient plusieurs images .shot les fait défiler
-     automatiquement toutes les 2,5 s.
-     ------------------------------------------------------------------ */
-  document.querySelectorAll('.project__thumb').forEach(function (thumb) {
-    const shots = thumb.querySelectorAll('.shot');
-    if (shots.length < 2) return;
-    let i = 0;
-    setInterval(function () {
-      shots[i].style.opacity = '0';
-      i = (i + 1) % shots.length;
-      shots[i].style.opacity = '1';
-    }, 2500);
-  });
-
-  // Fermeture avec la touche Échap
+  // Clavier
   document.addEventListener('keydown', function (e) {
+    if (lightbox.classList.contains('is-open')) {
+      if (e.key === 'ArrowRight') showLightboxAt(lbIndex + 1);
+      if (e.key === 'ArrowLeft') showLightboxAt(lbIndex - 1);
+      if (e.key === 'Escape') closeLightbox();
+      return;
+    }
     if (e.key !== 'Escape') return;
-    if (lightbox.classList.contains('is-open')) { closeLightbox(); return; }
+    if (privateModal.classList.contains('is-open')) { closePrivateModal(); return; }
     if (modal.classList.contains('is-open')) closeModal();
   });
 
-  /* ------------------------------------------------------------------
-     8. FORMULAIRE DE CONTACT — validation côté client
-     Ici, aucun serveur n'est branché : le message est simplement
-     validé puis confirmé à l'utilisateur. Voir le guide pour brancher
-     Formspree / Netlify Forms / votre propre API.
-     ------------------------------------------------------------------ */
-  const form = document.getElementById('contactForm');
-  const formSuccess = document.getElementById('formSuccess');
+  /* 7. CONTACT ------------------------------------------------------------ */
+  const EMAIL = 'muhamedamin.ltifi@gmail.com';
+  const copyBtn = $('#copyMail');
+  copyBtn.addEventListener('click', function () {
+    const done = function () {
+      copyBtn.textContent = 'Adresse copiée ✓';
+      copyBtn.classList.add('is-done');
+      setTimeout(function () { copyBtn.textContent = 'Copier l’adresse'; copyBtn.classList.remove('is-done'); }, 2200);
+    };
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(EMAIL).then(done, function () { window.location.href = 'mailto:' + EMAIL; });
+    } else {
+      window.location.href = 'mailto:' + EMAIL;
+    }
+  });
 
-  function setError(field, hasError) {
-    field.classList.toggle('has-error', hasError);
-  }
-
+  // Aucun serveur : le formulaire prépare un e-mail dans la messagerie du visiteur.
+  const form = $('#contactForm');
+  function setError(input, bad) { input.closest('.field').classList.toggle('has-error', bad); return !bad; }
   form.addEventListener('submit', function (e) {
     e.preventDefault();
-    let valid = true;
-
-    const name = document.getElementById('name');
-    const email = document.getElementById('email');
-    const message = document.getElementById('message');
-
-    const nameOk = name.value.trim().length >= 2;
-    setError(name.closest('.field'), !nameOk);
-    if (!nameOk) valid = false;
-
-    const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.value.trim());
-    setError(email.closest('.field'), !emailOk);
-    if (!emailOk) valid = false;
-
-    const msgOk = message.value.trim().length >= 20;
-    setError(message.closest('.field'), !msgOk);
-    if (!msgOk) valid = false;
-
-    if (!valid) {
-      formSuccess.classList.remove('is-visible');
-      form.querySelector('.has-error input, .has-error textarea').focus();
-      return;
-    }
-
-    /* ---- À BRANCHER ICI ----
-       Exemple avec Formspree :
-       fetch('https://formspree.io/f/VOTRE_ID', {
-         method: 'POST',
-         headers: { 'Accept': 'application/json' },
-         body: new FormData(form)
-       }).then(...)
-       ------------------------ */
-
-    formSuccess.classList.add('is-visible');
-    form.reset();
-    formSuccess.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    const name = $('#name'), subject = $('#subject'), message = $('#message');
+    const ok = [setError(name, name.value.trim().length < 2), setError(message, message.value.trim().length < 20)].every(Boolean);
+    if (!ok) { $('.has-error input, .has-error textarea', form).focus(); return; }
+    const subj = subject.value.trim() || 'Contact depuis le portfolio';
+    const body = message.value.trim() + '\n\n— ' + name.value.trim();
+    const a = document.createElement('a');
+    a.href = 'mailto:' + EMAIL + '?subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(body);
+    a.className = 'mailto-out';
+    a.hidden = true;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  });
+  $$('input, textarea', form).forEach(function (el) {
+    el.addEventListener('input', function () { el.closest('.field').classList.remove('has-error'); });
   });
 
-  // On retire l'erreur dès que l'utilisateur corrige
-  form.querySelectorAll('input, textarea').forEach(function (input) {
-    input.addEventListener('input', function () {
-      input.closest('.field').classList.remove('has-error');
-    });
-  });
-
-  /* ------------------------------------------------------------------
-     9. BOUTON RETOUR EN HAUT
-     ------------------------------------------------------------------ */
-  const toTop = document.getElementById('toTop');
-  window.addEventListener('scroll', function () {
-    toTop.classList.toggle('is-visible', window.scrollY > 500);
-  }, { passive: true });
-
-  toTop.addEventListener('click', function () {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  });
-
-  /* ------------------------------------------------------------------
-     Année du pied de page
-     ------------------------------------------------------------------ */
-  document.getElementById('year').textContent = new Date().getFullYear();
+  /* 8. DIVERS ------------------------------------------------------------- */
+  const toTop = $('#toTop');
+  window.addEventListener('scroll', function () { toTop.classList.toggle('is-visible', window.scrollY > 700); }, { passive: true });
+  toTop.addEventListener('click', function () { window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' }); });
+  $('#year').textContent = new Date().getFullYear();
 })();
