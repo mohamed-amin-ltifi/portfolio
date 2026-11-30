@@ -628,7 +628,7 @@
               <div class="stat__label">d’expérience professionnelle</div>
             </div>
             <div class="stat">
-              <div class="stat__num" data-count="8" data-suffix="+">0</div>
+              <div class="stat__num" data-count="9" data-suffix="+">0</div>
               <div class="stat__label">projets techniques réalisés</div>
             </div>
             <div class="stat">
@@ -645,7 +645,7 @@
       <div class="section-head reveal">
         <p class="kicker">Projets</p>
         <h2 class="section-title">Ce que j’ai construit</h2>
-        <p class="section-sub">Huit projets, du microservice au pipeline de déploiement. Cliquez sur une carte pour le détail.</p>
+        <p class="section-sub">Neuf projets, du microservice au pipeline de déploiement. Cliquez sur une carte pour le détail.</p>
       </div>
       <div class="filters reveal" role="group" aria-label="Filtrer les projets">
         <button class="filter is-active" type="button" data-filter="all">Tous</button>
@@ -725,6 +725,32 @@
             <h3 class="project__title">ApplyFlow</h3>
             <p class="project__desc">Assistant de candidature : analyse des offres, correspondance avec le profil, CV et lettres générés par IA, suivi des candidatures.</p>
             <div class="tags"><span class="tag">Angular</span><span class="tag">Spring Boot</span><span class="tag">IA</span><span class="tag">PostgreSQL</span></div>
+            <span class="project__more">Voir le détail →</span>
+          </div>
+        </button>
+
+        <button class="project" type="button" data-cat="fullstack"
+                data-title="Portail RH — portail web d’entreprise"
+                data-context="Portail interne de gestion des ressources humaines : annuaire des employés et des départements, demandes de congés, calendrier des absences et communication interne, avec un espace différent pour les RH et pour les employés."
+                data-role="Conception et développement complets : API REST Spring Boot, couche d’accès aux données Hibernate, interface VueJS, sécurité et tests."
+                data-solution="Interface interactive en VueJS 3 et Bootstrap 5 : recherche, filtres, tri et pagination, formulaires validés, calendrier mensuel des absences, notifications in-app. API Spring Boot sécurisée par JWT avec deux rôles (RH et employé, salaires masqués aux employés). Couche d’accès aux données Hibernate / JPA connectée à PostgreSQL, avec des requêtes JPQL de recherche et d’agrégation. Workflow de congés (demande, validation, refus, annulation) avec calcul des jours ouvrés hors jours fériés français, détection des chevauchements et solde annuel. Annonces d’entreprise, journal d’audit des actions sensibles, export CSV et documentation Swagger / OpenAPI."
+                data-result="Un portail complet couvert par 84 tests unitaires et d’intégration JUnit 5 et Mockito : règles métier, couche web, requêtes JPA et scénarios de bout en bout avec de vrais jetons JWT."
+                data-tags="VueJS,Bootstrap,Spring Boot,Hibernate,PostgreSQL,Java,Maven,JUnit,Mockito,JWT"
+                data-link="https://github.com/mohamed-amin-ltifi/portail-rh-vue-spring"
+                data-repo="https://github.com/mohamed-amin-ltifi/portail-rh-vue-spring">
+          <div class="project__thumb" id="thumbPortailRH">
+            <img class="shot" src="assets/prh-dashboard.jpg" data-full="assets/prh-dashboard-full.jpg" alt="Portail RH — tableau de bord avec chiffres clés, annonces et demandes en attente">
+            <img class="shot" src="assets/prh-calendrier.jpg" data-full="assets/prh-calendrier-full.jpg" alt="Portail RH — calendrier mensuel des absences avec jours fériés">
+            <img class="shot" src="assets/prh-conges.jpg" data-full="assets/prh-conges-full.jpg" alt="Portail RH — validation des demandes de congé et solde annuel">
+            <img class="shot" src="assets/prh-fiche.jpg" data-full="assets/prh-fiche-full.jpg" alt="Portail RH — fiche employé avec solde, compte d’accès et historique des congés">
+            <img class="shot" src="assets/prh-annonces.jpg" data-full="assets/prh-annonces-full.jpg" alt="Portail RH — annonces d’entreprise par catégorie">
+            <img class="shot" src="assets/prh-login.jpg" data-full="assets/prh-login-full.jpg" alt="Portail RH — page de connexion">
+          </div>
+          <div class="project__body">
+            <span class="project__meta">VueJS · Spring Boot · Full Stack</span>
+            <h3 class="project__title">Portail RH d’entreprise</h3>
+            <p class="project__desc">Portail web de gestion des employés : interface VueJS et Bootstrap, API Spring Boot et Hibernate sur PostgreSQL, congés, calendrier des absences, tests JUnit et Mockito.</p>
+            <div class="tags"><span class="tag">VueJS</span><span class="tag">Spring Boot</span><span class="tag">Hibernate</span><span class="tag">PostgreSQL</span></div>
             <span class="project__more">Voir le détail →</span>
           </div>
         </button>
